@@ -31,9 +31,9 @@ def traducir(texto):
     """Traduce línea por línea con el modelo abierto Opus-MT inglés-español."""
     from transformers import MarianMTModel, MarianTokenizer
 
-    nombre = "Helsinki-NLP/opus-mt-en-es"
+    nombre = "Helsinki-NLP/opus-mt-tc-big-en-es"
     tokenizador = MarianTokenizer.from_pretrained(nombre)
-    modelo = MarianMTModel.from_pretrained(nombre)
+    modelo = MarianMTModel.from_pretrained(nombre, use_safetensors=True)
 
     lineas = texto.split("\n")
     llenas = [i for i, l in enumerate(lineas) if l.strip()]
