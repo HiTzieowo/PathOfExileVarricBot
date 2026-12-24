@@ -2,9 +2,10 @@
 import html, json, os, re, time
 from pathlib import Path
 
+import argostranslate.package
+import argostranslate.translate
 import feedparser
 import requests
-from deep_translator import GoogleTranslator
 
 FEED = "https://allpatchnotes.com/g/path-of-exile-2/feed.xml"
 ESTADO = Path("vistos.json")
@@ -28,13 +29,19 @@ def partir(texto, limite=1900):
         actual += linea + "\n"
     return [p for p in partes + [actual] if p.strip()]
 
+def preparar_traductor():
+    """Descarga el modelo inglés-español si todavía no está."""
+    instalados = argostranslate.package.get_installed_packages()
+    if any(p.from_code == "en" and p.to_code == "es" for p in instalados):
+        return
+    argostranslate.package.update_package_index()
+    modelo = next(p for p in argostranslate.package.get_available_packages()
+                  if p.from_code == "en" and p.to_code == "es")
+    argostranslate.package.install_from_path(modelo.download())
+
 def traducir(texto):
-    traductor = GoogleTranslator(source="en", target="es")
-    salida = []
-    for parte in partir(texto, 4500):
-        salida.append(traductor.translate(parte) or parte)
-        time.sleep(1)
-    return "\n".join(salida)
+    preparar_traductor()
+    return argostranslate.translate.translate(texto, "en", "es")
 
 def publicar(mensaje):
     for parte in partir(mensaje):
