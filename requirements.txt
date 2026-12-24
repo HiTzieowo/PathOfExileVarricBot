@@ -1,3 +1,5 @@
 feedparser
 requests
-argostranslate
+torch
+transformers
+sentencepiece

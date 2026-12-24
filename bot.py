@@ -2,8 +2,6 @@
 import html, json, os, re, time
 from pathlib import Path
 
-import argostranslate.package
-import argostranslate.translate
 import feedparser
 import requests
 
@@ -29,19 +27,27 @@ def partir(texto, limite=1900):
         actual += linea + "\n"
     return [p for p in partes + [actual] if p.strip()]
 
-def preparar_traductor():
-    """Descarga el modelo inglés-español si todavía no está."""
-    instalados = argostranslate.package.get_installed_packages()
-    if any(p.from_code == "en" and p.to_code == "es" for p in instalados):
-        return
-    argostranslate.package.update_package_index()
-    modelo = next(p for p in argostranslate.package.get_available_packages()
-                  if p.from_code == "en" and p.to_code == "es")
-    argostranslate.package.install_from_path(modelo.download())
-
 def traducir(texto):
-    preparar_traductor()
-    return argostranslate.translate.translate(texto, "en", "es")
+    """Traduce línea por línea con el modelo abierto Opus-MT inglés-español."""
+    from transformers import MarianMTModel, MarianTokenizer
+
+    nombre = "Helsinki-NLP/opus-mt-en-es"
+    tokenizador = MarianTokenizer.from_pretrained(nombre)
+    modelo = MarianMTModel.from_pretrained(nombre)
+
+    lineas = texto.split("\n")
+    llenas = [i for i, l in enumerate(lineas) if l.strip()]
+    for n in range(0, len(llenas), 8):
+        grupo = llenas[n:n + 8]
+        # Se saca el guion de la viñeta para traducir solo la frase
+        frases = [lineas[i].removeprefix("- ") for i in grupo]
+        datos = tokenizador(frases, return_tensors="pt", padding=True,
+                            truncation=True, max_length=512)
+        salida = modelo.generate(**datos, max_length=512)
+        for i, t in zip(grupo, tokenizador.batch_decode(salida, skip_special_tokens=True)):
+            vineta = "- " if lineas[i].startswith("- ") else ""
+            lineas[i] = vineta + t
+    return "\n".join(lineas)
 
 def publicar(mensaje):
     for parte in partir(mensaje):
